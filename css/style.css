@@ -1029,3 +1029,223 @@ main.profile-page {
         align-items: stretch;
     }
 }
+
+
+/* ===== 13-АПТА: ПӘНДЕР ЖӘНЕ СҮЗУ ===== */
+
+.subject-form,
+.subject-edit-form,
+.filters-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: end;
+}
+
+.subject-form .form-group,
+.subject-edit-form .form-group,
+.filters-form .form-group {
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.subject-form input,
+.subject-form select,
+.subject-edit-form input,
+.subject-edit-form select,
+.filters-form input,
+.filters-form select {
+    width: 100%;
+    min-height: 50px;
+    padding: 12px 14px;
+    border: 1px solid #dbe4f0;
+    border-radius: 11px;
+    background: white;
+    color: #1e293b;
+    font: inherit;
+}
+
+.subject-form .primary-btn,
+.subject-edit-form .primary-btn {
+    width: 100%;
+    min-height: 50px;
+}
+
+/* Пән карточкалары */
+
+.subject-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.subject-card {
+    min-width: 0;
+    padding: 22px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px #142b5008;
+}
+
+.subject-count {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.subject-delete-form {
+    margin-top: 16px;
+}
+
+.subject-delete-form .delete-btn {
+    border: none;
+    border-radius: 10px;
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 12px 20px;
+    cursor: pointer;
+}
+
+/* Тапсырмадағы пән атауы */
+
+.subject-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    background: white;
+    color: #334155;
+    padding: 7px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.subject-pill::before {
+    content: "";
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--subject-color);
+}
+
+/* Сүзу батырмалары */
+
+.filter-buttons {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.filter-buttons .primary-btn {
+    width: auto;
+    min-height: 50px;
+    padding: 12px 25px;
+}
+
+.reset-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    padding: 12px 22px;
+    border: 1px solid #dbe4f0;
+    border-radius: 11px;
+    color: #334155;
+    background: white;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.reset-btn:hover {
+    background: #f1f5f9;
+}
+
+/* Нәтижелер */
+
+.results-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 22px;
+}
+
+.results-heading h3 {
+    margin: 0;
+}
+
+.results-heading span {
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* Пагинация */
+
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 28px;
+}
+
+.pagination a {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 43px;
+    min-height: 43px;
+    padding: 10px 15px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    color: #334155;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.pagination a:hover {
+    background: #eff6ff;
+}
+
+.pagination a.active-page {
+    background: #2563eb;
+    color: white;
+    border-color: #2563eb;
+}
+
+.page-info {
+    margin-top: 15px;
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+}
+
+@media (max-width: 800px) {
+    .subject-form,
+    .subject-edit-form,
+    .filters-form,
+    .subject-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .filter-buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filter-buttons .primary-btn,
+    .filter-buttons .reset-btn {
+        width: 100%;
+    }
+
+    .results-heading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}

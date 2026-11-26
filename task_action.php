@@ -3,35 +3,32 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/database.php';
 
-// Аккаунтты тексеру
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
 }
 
-// Өзгеріс тек POST арқылы жасалады
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     exit('Тек POST сұранысына рұқсат.');
 }
 
-// CSRF қорғанысы
 if (!csrfValid()) {
     http_response_code(403);
-    exit('CSRF тексеруі өтпеді.');
+    exit('CSRF тексерісі өтпеді.');
 }
 
-$userId = (int) $_SESSION['user_id'];
+$userId = (int)$_SESSION['user_id'];
 $action = $_POST['action'] ?? '';
 
-$taskId = filter_input(
-    INPUT_POST,
-    'task_id',
+$taskId = filter_var(
+    $_POST['task_id'] ?? null,
     FILTER_VALIDATE_INT,
     ['options' => ['min_range' => 1]]
 );
 
-// DELETE және статусты өзгерту
+// DELETE: тапсырманы жою
+// TOGGLE: тапсырманың статусын өзгерту
 if ($action === 'delete' || $action === 'toggle') {
 
     if (!$taskId) {
@@ -41,19 +38,16 @@ if ($action === 'delete' || $action === 'toggle') {
 
     if ($action === 'delete') {
 
-        // DELETE: тапсырманы жою
         $stmt = $pdo->prepare(
             'DELETE FROM tasks
              WHERE id = ? AND user_id = ?'
         );
-
         $stmt->execute([$taskId, $userId]);
 
         $_SESSION['task_message'] = 'Тапсырма жойылды.';
 
     } else {
 
-        // UPDATE: орындалу статусын өзгерту
         $stmt = $pdo->prepare(
             "UPDATE tasks
              SET status = CASE
@@ -63,19 +57,18 @@ if ($action === 'delete' || $action === 'toggle') {
              END
              WHERE id = ? AND user_id = ?"
         );
-
         $stmt->execute([$taskId, $userId]);
 
         $_SESSION['task_message'] =
-            'Тапсырманың күйі өзгерді.';
+            'Тапсырманың статусы өзгерді.';
     }
 
     header('Location: tasks.php');
     exit;
 }
 
-// CREATE және UPDATE
-if ($action !== 'create' && $action !== 'update') {
+// CREATE немесе UPDATE
+if (!in_array($action, ['create','update'], true)) {
     http_response_code(400);
     exit('Белгісіз әрекет.');
 }
@@ -85,60 +78,110 @@ if ($action === 'update' && !$taskId) {
     exit('Тапсырма ID дұрыс емес.');
 }
 
+// Өз тапсырмасын ғана өңдеуге рұқсат
+if ($action === 'update') {
+    $check = $pdo->prepare(
+        'SELECT id FROM tasks
+         WHERE id = ? AND user_id = ?'
+    );
+    $check->execute([$taskId, $userId]);
+
+    if (!$check->fetch()) {
+        http_response_code(404);
+        exit('Тапсырма табылмады.');
+    }
+}
+
 // Формадан мәліметтерді алу
-$title = trim($_POST['title'] ?? '');
-$description = trim($_POST['description'] ?? '');
-$dueDate = trim($_POST['due_date'] ?? '');
+$title = $_POST['title'] ?? '';
+$description = $_POST['description'] ?? '';
+$dueDate = $_POST['due_date'] ?? '';
 $priority = $_POST['priority'] ?? 'medium';
-$color = $_POST['color'] ?? 'blue';
 $status = $_POST['status'] ?? 'pending';
+$rawCategory = $_POST['category_id'] ?? '';
 $flag = isset($_POST['is_flagged']) ? 1 : 0;
 
-// Серверлік валидация
+$title = is_string($title) ? trim($title) : '';
+$description = is_string($description)
+    ? trim($description) : '';
+$dueDate = is_string($dueDate) ? trim($dueDate) : '';
+
 $errors = [];
 
+// Атауын тексеру
 if (mb_strlen($title) < 1 || mb_strlen($title) > 150) {
     $errors[] = 'Атауы 1–150 таңба болуы керек.';
 }
 
+// Сипаттамасын тексеру
 if (mb_strlen($description) > 2000) {
     $errors[] = 'Сипаттама тым ұзын.';
 }
 
+// Мерзімді тексеру
 if ($dueDate !== '') {
-
     $date = DateTimeImmutable::createFromFormat(
-        '!Y-m-d',
-        $dueDate
+        '!Y-m-d', $dueDate
     );
 
     if (!$date || $date->format('Y-m-d') !== $dueDate) {
-        $errors[] = 'Күн дұрыс көрсетілмеген.';
+        $errors[] = 'Күн дұрыс енгізілмеген.';
     }
-
 } else {
     $dueDate = null;
 }
 
-if (!in_array($priority, ['low', 'medium', 'high'], true)) {
+// Басымдық пен статусты тексеру
+if (!in_array(
+    $priority,
+    ['low','medium','high'],
+    true
+)) {
     $errors[] = 'Басымдық дұрыс емес.';
 }
 
 if (!in_array(
-    $color,
-    ['blue', 'red', 'green', 'orange', 'purple'],
+    $status,
+    ['pending','completed'],
     true
 )) {
-    $errors[] = 'Түс дұрыс емес.';
+    $errors[] = 'Статус дұрыс емес.';
 }
 
-if (!in_array($status, ['pending', 'completed'], true)) {
-    $errors[] = 'Күй дұрыс емес.';
+// Пәннің ID нөмірін тексеру
+$categoryId = null;
+$taskColor = 'blue';
+
+if ($rawCategory !== '') {
+
+    $categoryId = filter_var(
+        $rawCategory,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1]]
+    );
+
+    if (!$categoryId) {
+        $errors[] = 'Пән дұрыс таңдалмаған.';
+    } else {
+
+        // Таңдалған пән осы пайдаланушыныкі ме?
+        $stmt = $pdo->prepare(
+            'SELECT color FROM categories
+             WHERE id = ? AND user_id = ?'
+        );
+
+        $stmt->execute([$categoryId, $userId]);
+        $category = $stmt->fetch();
+
+        if (!$category) {
+            $errors[] = 'Пән табылмады.';
+        } else {
+            $taskColor = $category['color'];
+        }
+    }
 }
 
-// Қате болса, формаға қайту
 if ($errors) {
-
     $_SESSION['task_error'] = implode(' ', $errors);
 
     $redirect = $action === 'update'
@@ -149,36 +192,37 @@ if ($errors) {
     exit;
 }
 
-// CREATE: жаңа тапсырма қосу
+// Жаңа тапсырма
 if ($action === 'create') {
 
     $stmt = $pdo->prepare(
         'INSERT INTO tasks
          (user_id, category_id, title, description,
           due_date, status, priority, color, is_flagged)
-         VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)'
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     $stmt->execute([
         $userId,
+        $categoryId,
         $title,
         $description,
         $dueDate,
         'pending',
         $priority,
-        $color,
+        $taskColor,
         $flag
     ]);
 
-    $_SESSION['task_message'] =
-        'Жаңа тапсырма MySQL-ға сақталды.';
+    $_SESSION['task_message'] = 'Тапсырма қосылды.';
 
-// UPDATE: бар тапсырманы өңдеу
+// Бар тапсырманы өңдеу
 } else {
 
     $stmt = $pdo->prepare(
         'UPDATE tasks
-         SET title = ?,
+         SET category_id = ?,
+             title = ?,
              description = ?,
              due_date = ?,
              status = ?,
@@ -189,19 +233,20 @@ if ($action === 'create') {
     );
 
     $stmt->execute([
+        $categoryId,
         $title,
         $description,
         $dueDate,
         $status,
         $priority,
-        $color,
+        $taskColor,
         $flag,
         $taskId,
         $userId
     ]);
 
     $_SESSION['task_message'] =
-        'Өзгерістер MySQL-ға сақталды.';
+        'Тапсырма жаңартылды.';
 }
 
 header('Location: tasks.php');
